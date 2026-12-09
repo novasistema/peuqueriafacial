@@ -1,0 +1,228 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net: default deny
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Global Hardened Primitives ---
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    // --- Client Validation Blueprint ---
+    function isValidClient(data) {
+      return data.keys().hasAll([
+        'ownerId', 'nombreApellido', 'edad', 'telefono',
+        'ultimaSesion', 'notasGenerales', 'createdAt', 'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'ownerId', 'nombreApellido', 'edad', 'telefono',
+        'ultimaSesion', 'notasGenerales', 'createdAt', 'updatedAt'
+      ])
+      && isValidId(data.ownerId)
+      && data.ownerId == request.auth.uid
+      && data.nombreApellido is string && data.nombreApellido.size() >= 1 && data.nombreApellido.size() <= 120
+      && data.edad is int && data.edad >= 1 && data.edad <= 120
+      && data.telefono is string && data.telefono.size() <= 40
+      && data.ultimaSesion is string && data.ultimaSesion.size() <= 20
+      && data.notasGenerales is string && data.notasGenerales.size() <= 1000
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp;
+    }
+
+    // --- Diagnostic Validation Blueprint ---
+    function isValidMotivos(arr) {
+      return arr is list
+        && arr.size() <= 7
+        && (arr.size() == 0 || arr[0] is string)
+        && arr.hasOnly(['Hidratación', 'Rejuvenecimiento', 'Manchas', 'Flacidez', 'Acné', 'Sensibilidad', 'Otro']);
+    }
+
+    function isValidAntecedentes(arr) {
+      return arr is list
+        && arr.size() <= 5
+        && (arr.size() == 0 || arr[0] is string)
+        && arr.hasOnly(['Alergias', 'Medicación', 'Embarazo/lactancia', 'Tratamientos estéticos previos', 'Enfermedades de piel']);
+    }
+
+    function isValidWood(arr) {
+      return arr is list
+        && arr.size() <= 5
+        && (arr.size() == 0 || arr[0] is string)
+        && arr.hasOnly(['Deshidratación', 'Seborrea', 'Pigmentación', 'Sensibilidad', 'Alteraciones varias']);
+    }
+
+    function isValidTratamientos(arr) {
+      return arr is list
+        && arr.size() <= 8
+        && (arr.size() == 0 || arr[0] is string)
+        && arr.hasOnly([
+          'Higiene profunda', 'Hidratación', 'Peeling', 'Radiofrecuencia',
+          'Dermapen', 'Alta frecuencia', 'Espátula ultrasónica', 'Meso roller'
+        ]);
+    }
+
+    function isValidDiagnostic(data) {
+      return data.keys().hasAll([
+        'ownerId', 'clientId', 'clientNombre', 'clientEdad', 'clientTelefono',
+        'fecha', 'fechaUltimaSesion', 'motivosConsulta', 'motivoOtro',
+        'antecedentes', 'observacionesAnamnesis', 'tipoPiel', 'fototipo',
+        'escalaGlow', 'escalaGlowResultado', 'escalaRubi', 'escalaRubiResultado',
+        'escalaMerz', 'escalaMerzResultado', 'arrugas', 'manchas', 'flacidez',
+        'poros', 'sensibilidad', 'lamparaWood', 'observacionesWood',
+        'objetivo', 'tratamientos', 'activosUtilizados', 'cantidadSesiones',
+        'cuidadosDomiciliarios', 'firmaProfesionalNombre', 'firmaProfesionalSvg',
+        'firmaClientaNombre', 'firmaClientaSvg', 'estado', 'createdAt', 'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'ownerId', 'clientId', 'clientNombre', 'clientEdad', 'clientTelefono',
+        'fecha', 'fechaUltimaSesion', 'motivosConsulta', 'motivoOtro',
+        'antecedentes', 'observacionesAnamnesis', 'tipoPiel', 'fototipo',
+        'escalaGlow', 'escalaGlowResultado', 'escalaRubi', 'escalaRubiResultado',
+        'escalaMerz', 'escalaMerzResultado', 'arrugas', 'manchas', 'flacidez',
+        'poros', 'sensibilidad', 'lamparaWood', 'observacionesWood',
+        'objetivo', 'tratamientos', 'activosUtilizados', 'cantidadSesiones',
+        'cuidadosDomiciliarios', 'firmaProfesionalNombre', 'firmaProfesionalSvg',
+        'firmaClientaNombre', 'firmaClientaSvg', 'estado', 'createdAt', 'updatedAt'
+      ])
+      && isValidId(data.ownerId)
+      && data.ownerId == request.auth.uid
+      && isValidId(data.clientId)
+      && data.clientNombre is string && data.clientNombre.size() >= 1 && data.clientNombre.size() <= 120
+      && data.clientEdad is int && data.clientEdad >= 1 && data.clientEdad <= 120
+      && data.clientTelefono is string && data.clientTelefono.size() <= 40
+      && data.fecha is string && data.fecha.size() >= 1 && data.fecha.size() <= 20
+      && data.fechaUltimaSesion is string && data.fechaUltimaSesion.size() <= 20
+      && isValidMotivos(data.motivosConsulta)
+      && data.motivoOtro is string && data.motivoOtro.size() <= 200
+      && isValidAntecedentes(data.antecedentes)
+      && data.observacionesAnamnesis is string && data.observacionesAnamnesis.size() <= 2000
+      && data.tipoPiel in ['Normal', 'Seca', 'Grasa', 'Mixta', 'Sensible']
+      && data.fototipo in ['I', 'II', 'III', 'IV', 'V', 'VI']
+      && data.escalaGlow in ['G0', 'G1', 'G2', 'G3', 'G4']
+      && data.escalaGlowResultado is string && data.escalaGlowResultado.size() <= 120
+      && data.escalaRubi in ['R0', 'R1', 'R2', 'R3', 'R4']
+      && data.escalaRubiResultado is string && data.escalaRubiResultado.size() <= 120
+      && data.escalaMerz in ['0', '1', '2', '3', '4']
+      && data.escalaMerzResultado is string && data.escalaMerzResultado.size() <= 120
+      && data.arrugas in ['Sin signos', 'Finas', 'Moderadas', 'Profundas']
+      && data.manchas in ['No', 'Leves', 'Moderadas', 'Marcadas']
+      && data.flacidez in ['No', 'Leve', 'Moderada', 'Avanzada']
+      && data.poros in ['Cerrados', 'Medios', 'Dilatados']
+      && data.sensibilidad in ['Baja', 'Media', 'Alta']
+      && isValidWood(data.lamparaWood)
+      && data.observacionesWood is string && data.observacionesWood.size() <= 2000
+      && data.objetivo is string && data.objetivo.size() <= 1000
+      && isValidTratamientos(data.tratamientos)
+      && data.activosUtilizados is string && data.activosUtilizados.size() <= 1000
+      && data.cantidadSesiones is string && data.cantidadSesiones.size() <= 60
+      && data.cuidadosDomiciliarios is string && data.cuidadosDomiciliarios.size() <= 2000
+      && data.firmaProfesionalNombre is string && data.firmaProfesionalNombre.size() <= 120
+      && data.firmaProfesionalSvg is string && data.firmaProfesionalSvg.size() <= 25000
+      && data.firmaClientaNombre is string && data.firmaClientaNombre.size() <= 120
+      && data.firmaClientaSvg is string && data.firmaClientaSvg.size() <= 25000
+      && data.estado in ['activa', 'archivada']
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp;
+    }
+
+    // --- Clients Collection ---
+    match /clients/{clientId} {
+      allow get: if isVerifiedUser()
+        && isValidId(clientId)
+        && existing().ownerId == request.auth.uid;
+
+      allow list: if isVerifiedUser()
+        && existing().ownerId == request.auth.uid;
+
+      allow create: if isVerifiedUser()
+        && isValidId(clientId)
+        && isValidClient(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedUser()
+        && isValidId(clientId)
+        && existing().ownerId == request.auth.uid
+        && isValidClient(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'nombreApellido', 'edad', 'telefono', 'ultimaSesion', 'notasGenerales', 'updatedAt'
+          ]) ||
+          incoming().diff(existing()).affectedKeys().hasOnly(['ultimaSesion', 'updatedAt'])
+        );
+
+      allow delete: if isVerifiedUser()
+        && isValidId(clientId)
+        && existing().ownerId == request.auth.uid;
+    }
+
+    // --- Diagnostics Collection ---
+    match /diagnostics/{diagnosticId} {
+      allow get: if isVerifiedUser()
+        && isValidId(diagnosticId)
+        && existing().ownerId == request.auth.uid;
+
+      allow list: if isVerifiedUser()
+        && existing().ownerId == request.auth.uid;
+
+      allow create: if isVerifiedUser()
+        && isValidId(diagnosticId)
+        && isValidDiagnostic(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && exists(/databases/$(database)/documents/clients/$(incoming().clientId))
+        && get(/databases/$(database)/documents/clients/$(incoming().clientId)).data.ownerId == request.auth.uid;
+
+      allow update: if isVerifiedUser()
+        && isValidId(diagnosticId)
+        && existing().ownerId == request.auth.uid
+        && existing().estado != 'archivada'
+        && isValidDiagnostic(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().clientId == existing().clientId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'clientNombre', 'clientEdad', 'clientTelefono', 'fecha', 'fechaUltimaSesion',
+            'motivosConsulta', 'motivoOtro', 'antecedentes', 'observacionesAnamnesis',
+            'tipoPiel', 'fototipo', 'escalaGlow', 'escalaGlowResultado',
+            'escalaRubi', 'escalaRubiResultado', 'escalaMerz', 'escalaMerzResultado',
+            'arrugas', 'manchas', 'flacidez', 'poros', 'sensibilidad',
+            'lamparaWood', 'observacionesWood', 'objetivo', 'tratamientos',
+            'activosUtilizados', 'cantidadSesiones', 'cuidadosDomiciliarios',
+            'firmaProfesionalNombre', 'firmaProfesionalSvg',
+            'firmaClientaNombre', 'firmaClientaSvg', 'updatedAt'
+          ]) ||
+          incoming().diff(existing()).affectedKeys().hasOnly(['estado', 'updatedAt'])
+        );
+
+      allow delete: if isVerifiedUser()
+        && isValidId(diagnosticId)
+        && existing().ownerId == request.auth.uid;
+    }
+  }
+}

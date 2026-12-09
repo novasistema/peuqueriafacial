@@ -1,0 +1,312 @@
+{
+  "entities": {
+    "Client": {
+      "title": "Client",
+      "description": "Ficha maestra de una clienta del centro estético.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "UID de la profesional o centro estético propietario del registro.",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "nombreApellido": {
+          "type": "string",
+          "description": "Nombre y apellido completo de la clienta.",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "edad": {
+          "type": "integer",
+          "description": "Edad de la clienta en años."
+        },
+        "telefono": {
+          "type": "string",
+          "description": "Teléfono de contacto de la clienta.",
+          "maxLength": 40
+        },
+        "ultimaSesion": {
+          "type": "string",
+          "description": "Fecha de la última sesión en formato YYYY-MM-DD.",
+          "maxLength": 20
+        },
+        "notasGenerales": {
+          "type": "string",
+          "description": "Notas generales o preferencias de la clienta.",
+          "maxLength": 1000
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Marca temporal de creación en el servidor."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Marca temporal de última actualización en el servidor."
+        }
+      },
+      "required": [
+        "ownerId",
+        "nombreApellido",
+        "edad",
+        "telefono",
+        "ultimaSesion",
+        "notasGenerales",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Diagnostic": {
+      "title": "Diagnostic",
+      "description": "Ficha de Diagnóstico Facial – Protocolo GO asociada a una clienta.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "UID de la profesional propietaria.",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "clientId": {
+          "type": "string",
+          "description": "ID del documento de la clienta.",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "clientNombre": {
+          "type": "string",
+          "description": "Nombre y apellido de la clienta al momento de la ficha.",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "clientEdad": {
+          "type": "integer",
+          "description": "Edad de la clienta al momento del diagnóstico."
+        },
+        "clientTelefono": {
+          "type": "string",
+          "description": "Teléfono de la clienta al momento del diagnóstico.",
+          "maxLength": 40
+        },
+        "fecha": {
+          "type": "string",
+          "description": "Fecha del diagnóstico en formato YYYY-MM-DD.",
+          "minLength": 1,
+          "maxLength": 20
+        },
+        "fechaUltimaSesion": {
+          "type": "string",
+          "description": "Fecha de la última sesión previa en formato YYYY-MM-DD.",
+          "maxLength": 20
+        },
+        "motivosConsulta": {
+          "type": "array",
+          "description": "Motivos seleccionados en anamnesis."
+        },
+        "motivoOtro": {
+          "type": "string",
+          "description": "Detalle de otro motivo de consulta.",
+          "maxLength": 200
+        },
+        "antecedentes": {
+          "type": "array",
+          "description": "Antecedentes clínicos seleccionados."
+        },
+        "observacionesAnamnesis": {
+          "type": "string",
+          "description": "Observaciones de la anamnesis.",
+          "maxLength": 2000
+        },
+        "tipoPiel": {
+          "type": "string",
+          "enum": ["Normal", "Seca", "Grasa", "Mixta", "Sensible"],
+          "description": "Tipo de piel evaluado."
+        },
+        "fototipo": {
+          "type": "string",
+          "enum": ["I", "II", "III", "IV", "V", "VI"],
+          "description": "Fototipo según escala Fitzpatrick."
+        },
+        "escalaGlow": {
+          "type": "string",
+          "enum": ["G0", "G1", "G2", "G3", "G4"],
+          "description": "Nivel en Escala Glow – Luminosidad."
+        },
+        "escalaGlowResultado": {
+          "type": "string",
+          "description": "Resultado registrado para Escala Glow.",
+          "maxLength": 120
+        },
+        "escalaRubi": {
+          "type": "string",
+          "enum": ["R0", "R1", "R2", "R3", "R4"],
+          "description": "Nivel en Escala Rubí – Calidad cutánea."
+        },
+        "escalaRubiResultado": {
+          "type": "string",
+          "description": "Resultado registrado para Escala Rubí.",
+          "maxLength": 120
+        },
+        "escalaMerz": {
+          "type": "string",
+          "enum": ["0", "1", "2", "3", "4"],
+          "description": "Nivel en Escala Merz – Envejecimiento facial."
+        },
+        "escalaMerzResultado": {
+          "type": "string",
+          "description": "Resultado registrado para Escala Merz.",
+          "maxLength": 120
+        },
+        "arrugas": {
+          "type": "string",
+          "enum": ["Sin signos", "Finas", "Moderadas", "Profundas"],
+          "description": "Observación facial de arrugas."
+        },
+        "manchas": {
+          "type": "string",
+          "enum": ["No", "Leves", "Moderadas", "Marcadas"],
+          "description": "Observación facial de manchas."
+        },
+        "flacidez": {
+          "type": "string",
+          "enum": ["No", "Leve", "Moderada", "Avanzada"],
+          "description": "Observación facial de flacidez."
+        },
+        "poros": {
+          "type": "string",
+          "enum": ["Cerrados", "Medios", "Dilatados"],
+          "description": "Observación facial de poros."
+        },
+        "sensibilidad": {
+          "type": "string",
+          "enum": ["Baja", "Media", "Alta"],
+          "description": "Observación facial de sensibilidad."
+        },
+        "lamparaWood": {
+          "type": "array",
+          "description": "Hallazgos con Lámpara de Wood."
+        },
+        "observacionesWood": {
+          "type": "string",
+          "description": "Observaciones de la evaluación con Lámpara de Wood.",
+          "maxLength": 2000
+        },
+        "objetivo": {
+          "type": "string",
+          "description": "Objetivo del protocolo recomendado.",
+          "maxLength": 1000
+        },
+        "tratamientos": {
+          "type": "array",
+          "description": "Tratamientos seleccionados en el protocolo."
+        },
+        "activosUtilizados": {
+          "type": "string",
+          "description": "Activos cosméticos/clínicos utilizados.",
+          "maxLength": 1000
+        },
+        "cantidadSesiones": {
+          "type": "string",
+          "description": "Cantidad de sesiones sugeridas.",
+          "maxLength": 60
+        },
+        "cuidadosDomiciliarios": {
+          "type": "string",
+          "description": "Indicaciones de cuidados domiciliarios.",
+          "maxLength": 2000
+        },
+        "firmaProfesionalNombre": {
+          "type": "string",
+          "description": "Nombre o aclaración de la profesional.",
+          "maxLength": 120
+        },
+        "firmaProfesionalSvg": {
+          "type": "string",
+          "description": "Trazos vectoriales SVG compactos de la firma profesional.",
+          "maxLength": 25000
+        },
+        "firmaClientaNombre": {
+          "type": "string",
+          "description": "Nombre o aclaración de la clienta.",
+          "maxLength": 120
+        },
+        "firmaClientaSvg": {
+          "type": "string",
+          "description": "Trazos vectoriales SVG compactos de la firma de la clienta.",
+          "maxLength": 25000
+        },
+        "estado": {
+          "type": "string",
+          "enum": ["activa", "archivada"],
+          "description": "Estado del registro clínico."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Marca temporal de creación."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Marca temporal de actualización."
+        }
+      },
+      "required": [
+        "ownerId",
+        "clientId",
+        "clientNombre",
+        "clientEdad",
+        "clientTelefono",
+        "fecha",
+        "fechaUltimaSesion",
+        "motivosConsulta",
+        "motivoOtro",
+        "antecedentes",
+        "observacionesAnamnesis",
+        "tipoPiel",
+        "fototipo",
+        "escalaGlow",
+        "escalaGlowResultado",
+        "escalaRubi",
+        "escalaRubiResultado",
+        "escalaMerz",
+        "escalaMerzResultado",
+        "arrugas",
+        "manchas",
+        "flacidez",
+        "poros",
+        "sensibilidad",
+        "lamparaWood",
+        "observacionesWood",
+        "objetivo",
+        "tratamientos",
+        "activosUtilizados",
+        "cantidadSesiones",
+        "cuidadosDomiciliarios",
+        "firmaProfesionalNombre",
+        "firmaProfesionalSvg",
+        "firmaClientaNombre",
+        "firmaClientaSvg",
+        "estado",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/clients/{clientId}": {
+      "schema": {
+        "$ref": "#/entities/Client"
+      },
+      "description": "Colección de clientas registradas por cada centro estético."
+    },
+    "/diagnostics/{diagnosticId}": {
+      "schema": {
+        "$ref": "#/entities/Diagnostic"
+      },
+      "description": "Colección de fichas de diagnóstico facial Protocolo GO."
+    }
+  }
+}

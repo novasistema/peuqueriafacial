@@ -1,0 +1,6 @@
+{
+  "name": "Protocolo GO · Gestión Facial",
+  "description": "Sistema clínico de diagnóstico facial, anamnesis, escalas de valoración y seguimiento de clientas para centros estéticos.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
