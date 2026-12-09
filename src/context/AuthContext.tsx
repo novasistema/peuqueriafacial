@@ -34,12 +34,29 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       const provider = new GoogleAuthProvider();
       provider.setCustomParameters({ prompt: 'select_account' });
       await signInWithPopup(auth, provider);
-    } catch (error) {
-      const msg =
-        error instanceof Error
-          ? error.message
-          : 'No se pudo iniciar sesión con Google. Inténtalo nuevamente.';
-      setAuthError(msg);
+    } catch (error: unknown) {
+      const code =
+        typeof error === 'object' && error !== null && 'code' in error
+          ? String((error as { code: unknown }).code)
+          : '';
+      if (code === 'auth/unauthorized-domain') {
+        const host = typeof window !== 'undefined' ? window.location.hostname : '';
+        setAuthError(
+          `El dominio "${host}" no está autorizado todavía en Firebase Authentication. Recarga la página e intenta de nuevo; si el aviso continúa, agrégalo en Firebase Console (Authentication → Configuración → Dominios autorizados) para el proyecto gen-lang-client-0233462283.`
+        );
+      } else if (code === 'auth/popup-blocked') {
+        setAuthError(
+          'Tu navegador bloqueó la ventana emergente de Google. Permite las ventanas emergentes para este sitio o abre la aplicación en una pestaña nueva.'
+        );
+      } else if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') {
+        setAuthError('Se cerró la ventana de inicio de sesión antes de completar el acceso.');
+      } else {
+        const msg =
+          error instanceof Error
+            ? error.message
+            : 'No se pudo iniciar sesión con Google. Inténtalo nuevamente.';
+        setAuthError(msg);
+      }
     } finally {
       setSigningIn(false);
     }
