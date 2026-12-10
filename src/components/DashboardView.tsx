@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { FilePlus2, Search, UserPlus, Sparkles } from 'lucide-react';
+import { formatFirestoreErrorMessage } from '../firebase';
 import {
   ClientRecord,
   DiagnosticRecord,
@@ -30,6 +31,7 @@ export function DashboardView({
 }: DashboardViewProps) {
   const [searchTerm, setSearchTerm] = useState('');
   const [seeding, setSeeding] = useState(false);
+  const [seedError, setSeedError] = useState<string | null>(null);
 
   const currentMonthPrefix = new Date().toISOString().slice(0, 7);
   const diagnosticsThisMonth = diagnostics.filter((d) =>
@@ -81,8 +83,11 @@ export function DashboardView({
 
   const handleSeed = async () => {
     setSeeding(true);
+    setSeedError(null);
     try {
       await onSeedSampleData();
+    } catch (err) {
+      setSeedError(formatFirestoreErrorMessage(err));
     } finally {
       setSeeding(false);
     }
@@ -178,6 +183,11 @@ export function DashboardView({
             Comienza registrando a tu primera clienta y completando su Ficha de Diagnóstico Facial
             Protocolo GO, o carga 3 casos de ejemplo para explorar cómo se organizan los historiales.
           </p>
+          {seedError && (
+            <div className="p-3 bg-rose-50 border border-rose-200 rounded-lg text-sm text-rose-800 text-left">
+              {seedError}
+            </div>
+          )}
           <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
             <button
               type="button"

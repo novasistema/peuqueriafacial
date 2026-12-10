@@ -77,7 +77,7 @@ export const LAMPARA_WOOD_OPCIONES = [
 ] as const;
 export type LamparaWoodHallazgo = (typeof LAMPARA_WOOD_OPCIONES)[number];
 
-export const TRATAMIENTOS_OPCIONES = [
+export const TRATAMIENTOS_BASE = [
   'Higiene profunda',
   'Hidratación',
   'Peeling',
@@ -86,6 +86,19 @@ export const TRATAMIENTOS_OPCIONES = [
   'Alta frecuencia',
   'Espátula ultrasónica',
   'Meso roller',
+] as const;
+
+export const APARATOLOGIA_OPCIONES = [
+  'Aparatología',
+  'Plasma Pen',
+  'Mini HIFU',
+  'Electroporador',
+  'Punta de diamante',
+] as const;
+
+export const TRATAMIENTOS_OPCIONES = [
+  ...TRATAMIENTOS_BASE,
+  ...APARATOLOGIA_OPCIONES,
 ] as const;
 export type TratamientoOpcion = (typeof TRATAMIENTOS_OPCIONES)[number];
 

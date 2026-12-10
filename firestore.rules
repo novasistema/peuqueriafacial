@@ -73,11 +73,12 @@ service cloud.firestore {
 
     function isValidTratamientos(arr) {
       return arr is list
-        && arr.size() <= 8
+        && arr.size() <= 13
         && (arr.size() == 0 || arr[0] is string)
         && arr.hasOnly([
           'Higiene profunda', 'Hidratación', 'Peeling', 'Radiofrecuencia',
-          'Dermapen', 'Alta frecuencia', 'Espátula ultrasónica', 'Meso roller'
+          'Dermapen', 'Alta frecuencia', 'Espátula ultrasónica', 'Meso roller',
+          'Aparatología', 'Plasma Pen', 'Mini HIFU', 'Electroporador', 'Punta de diamante'
         ]);
     }
 

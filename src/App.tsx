@@ -18,6 +18,7 @@ import { DiagnosticPrintView } from './components/DiagnosticPrintView';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { ScalesGuideView } from './components/ScalesGuideView';
 import { AuthProvider, useAuth } from './context/AuthContext';
+import { subscribeConnectionIssue } from './firebase';
 import {
   archiveDiagnostic,
   createClient,
@@ -58,10 +59,15 @@ function AppWorkspace() {
   const [clientModalOpen, setClientModalOpen] = useState(false);
   const [editingClient, setEditingClient] = useState<ClientRecord | null>(null);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const [connectionIssue, setConnectionIssue] = useState<string | null>(null);
 
   if (dataError) {
     throw dataError;
   }
+
+  useEffect(() => {
+    return subscribeConnectionIssue(setConnectionIssue);
+  }, []);
 
   useEffect(() => {
     if (!toastMessage) return;
@@ -387,6 +393,16 @@ function AppWorkspace() {
 
         {/* Viewport */}
         <main className="flex-1 p-4 sm:p-8 max-w-[1360px] w-full mx-auto">
+          {connectionIssue && (
+            <div className="no-print mb-6 p-4 bg-amber-50 border border-amber-300 rounded-xl text-sm text-amber-950">
+              {connectionIssue}
+            </div>
+          )}
+          {!user.emailVerified && (
+            <div className="no-print mb-6 p-4 bg-rose-50 border border-rose-200 rounded-xl text-sm text-rose-900">
+              Tu cuenta de correo no figura como verificada; por seguridad, Firestore solo permite guardar datos con una cuenta de Google verificada.
+            </div>
+          )}
           {route.view === 'dashboard' && (
             <DashboardView
               clients={clients}

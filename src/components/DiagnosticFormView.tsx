@@ -1,8 +1,10 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { ArrowLeft, Check, Printer, Save, UserPlus } from 'lucide-react';
+import { formatFirestoreErrorMessage } from '../firebase';
 import {
   ANTECEDENTES_OPCIONES,
   AntecedenteOpcion,
+  APARATOLOGIA_OPCIONES,
   ARRUGAS_OPCIONES,
   ArrugasNivel,
   ClientFormInput,
@@ -33,7 +35,7 @@ import {
   SensibilidadNivel,
   TIPOS_PIEL,
   TipoPiel,
-  TRATAMIENTOS_OPCIONES,
+  TRATAMIENTOS_BASE,
   TratamientoOpcion,
 } from '../types/protocolo';
 import { SignaturePad } from './SignaturePad';
@@ -158,21 +160,24 @@ export function DiagnosticFormView({
 
   const [saving, setSaving] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const lastPopulatedClientIdRef = useRef<string | null>(null);
 
-  // Populate client fields when selecting an existing client
+  // Populate client fields only when selecting a different existing client
   useEffect(() => {
     if (editingDiagnostic) return;
     if (clientMode === 'existing' && selectedClientId) {
+      if (lastPopulatedClientIdRef.current === selectedClientId) return;
       const found = clients.find((c) => c.id === selectedClientId);
       if (found) {
+        lastPopulatedClientIdRef.current = selectedClientId;
         setClientNombre(found.nombreApellido);
         setClientEdad(String(found.edad));
         setClientTelefono(found.telefono);
         setFechaUltimaSesion(found.ultimaSesion);
-        if (!firmaClientaNombre) {
-          setFirmaClientaNombre(found.nombreApellido);
-        }
+        setFirmaClientaNombre((prev) => prev || found.nombreApellido);
       }
+    } else if (clientMode === 'new') {
+      lastPopulatedClientIdRef.current = null;
     }
   }, [clientMode, selectedClientId, clients, editingDiagnostic]);
 
@@ -229,6 +234,9 @@ export function DiagnosticFormView({
           notasGenerales: '',
         });
         prevUltimaSesion = fecha;
+        lastPopulatedClientIdRef.current = targetClientId;
+        setSelectedClientId(targetClientId);
+        setClientMode('existing');
       } else {
         const existingClient = clients.find((c) => c.id === targetClientId);
         prevUltimaSesion = existingClient?.ultimaSesion ?? fechaUltimaSesion;
@@ -284,7 +292,7 @@ export function DiagnosticFormView({
         }
       );
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'No se pudo guardar la ficha.');
+      setErrorMsg(formatFirestoreErrorMessage(err));
     } finally {
       setSaving(false);
     }
@@ -958,7 +966,7 @@ export function DiagnosticFormView({
         <div className="space-y-2.5">
           <div className="text-sm font-semibold text-slate-800">Tratamiento</div>
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-            {TRATAMIENTOS_OPCIONES.map((trat) => {
+            {TRATAMIENTOS_BASE.map((trat) => {
               const selected = tratamientos.includes(trat);
               return (
                 <button
@@ -981,6 +989,38 @@ export function DiagnosticFormView({
                     {selected && <Check className="w-3 h-3" />}
                   </span>
                   <span>{trat}</span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        <div className="space-y-2.5 pt-2 border-t border-slate-100">
+          <div className="text-sm font-semibold text-slate-800">Aparatología</div>
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5">
+            {APARATOLOGIA_OPCIONES.map((item) => {
+              const selected = tratamientos.includes(item);
+              return (
+                <button
+                  key={item}
+                  type="button"
+                  onClick={() => toggleItem(tratamientos, item, setTratamientos)}
+                  className={`flex items-center gap-2.5 px-3 py-2.5 min-h-[40px] text-sm rounded-lg border text-left transition-colors cursor-pointer ${
+                    selected
+                      ? 'bg-teal-50 border-teal-700 text-teal-900 font-medium'
+                      : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'
+                  }`}
+                >
+                  <span
+                    className={`w-4 h-4 rounded border flex items-center justify-center shrink-0 ${
+                      selected
+                        ? 'bg-teal-700 border-teal-700 text-white'
+                        : 'border-slate-300 bg-white'
+                    }`}
+                  >
+                    {selected && <Check className="w-3 h-3" />}
+                  </span>
+                  <span>{item}</span>
                 </button>
               );
             })}
@@ -1050,6 +1090,12 @@ export function DiagnosticFormView({
         </div>
       </section>
 
+      {errorMsg && (
+        <div className="p-4 bg-rose-50 border border-rose-200 rounded-xl text-sm text-rose-800">
+          {errorMsg}
+        </div>
+      )}
+
       {/* Bottom Save Bar */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-end gap-3 pt-2">
         <button
@@ -1066,7 +1112,7 @@ export function DiagnosticFormView({
           className="inline-flex items-center justify-center gap-2 px-5 py-2.5 text-sm font-medium text-slate-800 bg-white hover:bg-slate-50 border border-slate-300 rounded-lg transition-colors cursor-pointer disabled:opacity-60"
         >
           <Save className="w-4 h-4" />
-          Guardar ficha
+          {saving ? 'Guardando...' : 'Guardar ficha'}
         </button>
         <button
           type="button"
@@ -1075,7 +1121,7 @@ export function DiagnosticFormView({
           className="inline-flex items-center justify-center gap-2 px-5 py-2.5 text-sm font-semibold text-white bg-teal-700 hover:bg-teal-800 rounded-lg transition-colors cursor-pointer disabled:opacity-60"
         >
           <Printer className="w-4 h-4" />
-          Guardar e imprimir ficha
+          {saving ? 'Guardando...' : 'Guardar e imprimir ficha'}
         </button>
       </div>
     </div>

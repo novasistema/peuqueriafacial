@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { X } from 'lucide-react';
+import { formatFirestoreErrorMessage } from '../firebase';
 import { ClientFormInput, ClientRecord, FIELD_LIMITS } from '../types/protocolo';
 
 interface ClientModalProps {
@@ -41,7 +42,7 @@ export function ClientModal({ initialClient, onClose, onSave }: ClientModalProps
       });
       onClose();
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'No se pudo guardar la clienta.');
+      setErrorMsg(formatFirestoreErrorMessage(err));
     } finally {
       setSubmitting(false);
     }

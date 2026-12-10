@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Archive, ArrowLeft, Pencil, Printer, Trash2 } from 'lucide-react';
 import {
   ANTECEDENTES_OPCIONES,
+  APARATOLOGIA_OPCIONES,
   DiagnosticRecord,
   ESCALA_GLOW_OPCIONES,
   ESCALA_MERZ_OPCIONES,
@@ -10,7 +11,7 @@ import {
   LAMPARA_WOOD_OPCIONES,
   MOTIVOS_CONSULTA,
   TIPOS_PIEL,
-  TRATAMIENTOS_OPCIONES,
+  TRATAMIENTOS_BASE,
 } from '../types/protocolo';
 
 interface DiagnosticPrintViewProps {
@@ -447,8 +448,17 @@ export function DiagnosticPrintView({
           <div>
             <div className="text-xs font-semibold text-slate-700 mb-1">Tratamiento:</div>
             <div className="flex flex-wrap">
-              {TRATAMIENTOS_OPCIONES.map((t) => (
+              {TRATAMIENTOS_BASE.map((t) => (
                 <PrintCheck key={t} checked={diagnostic.tratamientos.includes(t)} label={t} />
+              ))}
+            </div>
+          </div>
+
+          <div>
+            <div className="text-xs font-semibold text-slate-700 mb-1">Aparatología:</div>
+            <div className="flex flex-wrap">
+              {APARATOLOGIA_OPCIONES.map((a) => (
+                <PrintCheck key={a} checked={diagnostic.tratamientos.includes(a)} label={a} />
               ))}
             </div>
           </div>

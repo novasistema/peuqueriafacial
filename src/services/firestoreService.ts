@@ -230,7 +230,7 @@ function sanitizeDiagnosticPayload(input: DiagnosticFormInput) {
   const motivos = input.motivosConsulta.filter((m) => MOTIVOS_CONSULTA.includes(m)).slice(0, 7);
   const antecedentes = input.antecedentes.filter((a) => ANTECEDENTES_OPCIONES.includes(a)).slice(0, 5);
   const wood = input.lamparaWood.filter((w) => LAMPARA_WOOD_OPCIONES.includes(w)).slice(0, 5);
-  const tratamientos = input.tratamientos.filter((t) => TRATAMIENTOS_OPCIONES.includes(t)).slice(0, 8);
+  const tratamientos = input.tratamientos.filter((t) => TRATAMIENTOS_OPCIONES.includes(t)).slice(0, 13);
 
   return {
     clientNombre: clampString(input.clientNombre, FIELD_LIMITS.nombreMax) || 'Clienta',
