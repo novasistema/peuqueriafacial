@@ -50,8 +50,8 @@ export function SignaturePad({
     const svg = svgRef.current;
     if (!svg) return { x: 0, y: 0 };
     const rect = svg.getBoundingClientRect();
-    const x = Math.round(((e.clientX - rect.left) / rect.width) * 360 * 10) / 10;
-    const y = Math.round(((e.clientY - rect.top) / rect.height) * 110 * 10) / 10;
+    const x = Math.round(((e.clientX - rect.left) / rect.width) * 360);
+    const y = Math.round(((e.clientY - rect.top) / rect.height) * 110);
     return {
       x: Math.max(0, Math.min(360, x)),
       y: Math.max(0, Math.min(110, y)),
@@ -70,7 +70,7 @@ export function SignaturePad({
     const pt = getCoords(e);
     setActivePoints((prev) => {
       const last = prev[prev.length - 1];
-      if (last && Math.hypot(pt.x - last.x, pt.y - last.y) < 1.8) {
+      if (last && Math.hypot(pt.x - last.x, pt.y - last.y) < 2.5) {
         return prev;
       }
       return [...prev, pt];

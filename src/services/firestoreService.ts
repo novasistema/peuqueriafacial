@@ -2,7 +2,6 @@ import {
   collection,
   deleteDoc,
   doc,
-  limit,
   onSnapshot,
   query,
   serverTimestamp,
@@ -12,7 +11,13 @@ import {
   where,
   writeBatch,
 } from 'firebase/firestore';
-import { db, handleFirestoreError, OperationType } from '../firebase';
+import {
+  db,
+  formatFirestoreErrorMessage,
+  handleFirestoreError,
+  notifyConnectionIssue,
+  OperationType,
+} from '../firebase';
 import {
   ANTECEDENTES_OPCIONES,
   ClientFormInput,
@@ -31,6 +36,56 @@ function generateSafeId(prefix: string): string {
       ? crypto.randomUUID().replace(/[^a-zA-Z0-9_-]/g, '')
       : `${Date.now()}_${Math.random().toString(36).slice(2, 10)}`;
   return `${prefix}_${randomPart}`.slice(0, FIELD_LIMITS.idMax);
+}
+
+// Firestore solo resuelve setDoc/updateDoc cuando el servidor confirma. Sin conexión
+// la promesa no termina nunca y el botón queda en "Guardando..." para siempre.
+// Esperamos un tiempo razonable; si no hay respuesta, el cambio ya quedó guardado en el
+// dispositivo (caché persistente) y se sincroniza solo cuando vuelve internet.
+const WRITE_TIMEOUT_MS = 12000;
+const PENDING_SYNC_MESSAGE =
+  'Sin conexión con el servidor: los últimos cambios quedaron guardados en este dispositivo y se enviarán automáticamente cuando vuelva internet. No cierres la sesión ni los vuelvas a cargar.';
+
+async function commitWrite(write: Promise<void>, operation: OperationType, path: string): Promise<void> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<'pending'>((resolve) => {
+    timer = setTimeout(() => resolve('pending'), WRITE_TIMEOUT_MS);
+  });
+
+  try {
+    const outcome = await Promise.race([write.then(() => 'synced' as const), timeout]);
+    if (outcome === 'pending') {
+      notifyConnectionIssue(PENDING_SYNC_MESSAGE);
+      write.then(
+        () => notifyConnectionIssue(null),
+        (err) => {
+          console.error('Firestore rechazó un cambio pendiente:', path, err);
+          notifyConnectionIssue(
+            `Un cambio guardado sin conexión fue rechazado por el servidor y no se guardó (${path}): ${formatFirestoreErrorMessage(err)}`
+          );
+        }
+      );
+    }
+  } catch (error) {
+    handleFirestoreError(error, operation, path);
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+}
+
+function fitSignatureSvg(svg: string | undefined | null, max: number): string {
+  const value = svg ?? '';
+  if (value.length <= max) return value;
+  // Nunca cortar el texto del SVG a la mitad (queda una firma rota): se descartan trazos
+  // completos del final hasta que entre en el límite permitido por las reglas.
+  const paths = [...value.matchAll(/<path [^>]*\/>/g)].map((m) => m[0]);
+  const open = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 110">';
+  while (paths.length > 0) {
+    const candidate = `${open}${paths.join('')}</svg>`;
+    if (candidate.length <= max) return candidate;
+    paths.pop();
+  }
+  return '';
 }
 
 function clampString(value: string | undefined | null, max: number): string {
@@ -60,7 +115,7 @@ export function subscribeClients(
   onError: (err: Error) => void
 ): () => void {
   const path = 'clients';
-  const q = query(collection(db, path), where('ownerId', '==', uid), limit(100));
+  const q = query(collection(db, path), where('ownerId', '==', uid));
 
   return onSnapshot(
     q,
@@ -98,7 +153,7 @@ export function subscribeDiagnostics(
   onError: (err: Error) => void
 ): () => void {
   const path = 'diagnostics';
-  const q = query(collection(db, path), where('ownerId', '==', uid), limit(100));
+  const q = query(collection(db, path), where('ownerId', '==', uid));
 
   return onSnapshot(
     q,
@@ -171,8 +226,8 @@ export async function createClient(uid: string, input: ClientFormInput): Promise
     throw new Error('El nombre y apellido de la clienta es obligatorio.');
   }
 
-  try {
-    await setDoc(doc(db, 'clients', clientId), {
+  await commitWrite(
+    setDoc(doc(db, 'clients', clientId), {
       ownerId: uid,
       nombreApellido: nombre,
       edad: clampAge(input.edad),
@@ -181,11 +236,11 @@ export async function createClient(uid: string, input: ClientFormInput): Promise
       notasGenerales: clampString(input.notasGenerales, FIELD_LIMITS.notasGeneralesMax),
       createdAt: serverTimestamp(),
       updatedAt: serverTimestamp(),
-    });
-    return clientId;
-  } catch (error) {
-    handleFirestoreError(error, OperationType.CREATE, path);
-  }
+    }),
+    OperationType.CREATE,
+    path
+  );
+  return clientId;
 }
 
 export async function updateClient(clientId: string, input: ClientFormInput): Promise<void> {
@@ -195,18 +250,18 @@ export async function updateClient(clientId: string, input: ClientFormInput): Pr
     throw new Error('El nombre y apellido de la clienta es obligatorio.');
   }
 
-  try {
-    await updateDoc(doc(db, 'clients', clientId), {
+  await commitWrite(
+    updateDoc(doc(db, 'clients', clientId), {
       nombreApellido: nombre,
       edad: clampAge(input.edad),
       telefono: clampString(input.telefono, FIELD_LIMITS.telefonoMax),
       ultimaSesion: clampString(input.ultimaSesion, FIELD_LIMITS.fechaMax),
       notasGenerales: clampString(input.notasGenerales, FIELD_LIMITS.notasGeneralesMax),
       updatedAt: serverTimestamp(),
-    });
-  } catch (error) {
-    handleFirestoreError(error, OperationType.UPDATE, path);
-  }
+    }),
+    OperationType.UPDATE,
+    path
+  );
 }
 
 export async function deleteClientWithDiagnostics(
@@ -214,16 +269,12 @@ export async function deleteClientWithDiagnostics(
   relatedDiagnosticIds: string[]
 ): Promise<void> {
   const path = `clients/${clientId}`;
-  try {
-    const batch = writeBatch(db);
-    for (const diagId of relatedDiagnosticIds) {
-      batch.delete(doc(db, 'diagnostics', diagId));
-    }
-    batch.delete(doc(db, 'clients', clientId));
-    await batch.commit();
-  } catch (error) {
-    handleFirestoreError(error, OperationType.DELETE, path);
+  const batch = writeBatch(db);
+  for (const diagId of relatedDiagnosticIds) {
+    batch.delete(doc(db, 'diagnostics', diagId));
   }
+  batch.delete(doc(db, 'clients', clientId));
+  await commitWrite(batch.commit(), OperationType.DELETE, path);
 }
 
 function sanitizeDiagnosticPayload(input: DiagnosticFormInput) {
@@ -263,9 +314,9 @@ function sanitizeDiagnosticPayload(input: DiagnosticFormInput) {
     cantidadSesiones: clampString(input.cantidadSesiones, FIELD_LIMITS.sesionesMax),
     cuidadosDomiciliarios: clampString(input.cuidadosDomiciliarios, FIELD_LIMITS.cuidadosMax),
     firmaProfesionalNombre: clampString(input.firmaProfesionalNombre, FIELD_LIMITS.nombreMax),
-    firmaProfesionalSvg: (input.firmaProfesionalSvg ?? '').slice(0, FIELD_LIMITS.firmaSvgMax),
+    firmaProfesionalSvg: fitSignatureSvg(input.firmaProfesionalSvg, FIELD_LIMITS.firmaSvgMax),
     firmaClientaNombre: clampString(input.firmaClientaNombre, FIELD_LIMITS.nombreMax),
-    firmaClientaSvg: (input.firmaClientaSvg ?? '').slice(0, FIELD_LIMITS.firmaSvgMax),
+    firmaClientaSvg: fitSignatureSvg(input.firmaClientaSvg, FIELD_LIMITS.firmaSvgMax),
   };
 }
 
@@ -278,27 +329,38 @@ export async function createDiagnostic(
   const path = `diagnostics/${diagnosticId}`;
   const sanitized = sanitizeDiagnosticPayload(input);
 
-  try {
-    await setDoc(doc(db, 'diagnostics', diagnosticId), {
+  await commitWrite(
+    setDoc(doc(db, 'diagnostics', diagnosticId), {
       ownerId: uid,
       clientId: input.clientId,
       ...sanitized,
       estado: 'activa',
       createdAt: serverTimestamp(),
       updatedAt: serverTimestamp(),
-    });
+    }),
+    OperationType.CREATE,
+    path
+  );
 
-    if (!currentClientUltimaSesion || sanitized.fecha >= currentClientUltimaSesion) {
-      await updateDoc(doc(db, 'clients', input.clientId), {
-        ultimaSesion: sanitized.fecha,
-        updatedAt: serverTimestamp(),
-      });
+  // La ficha ya quedó guardada. Actualizar la "última sesión" de la clienta es secundario:
+  // si falla no hay que mostrar error, porque la profesional volvería a guardar y se
+  // duplicaría la ficha.
+  if (!currentClientUltimaSesion || sanitized.fecha >= currentClientUltimaSesion) {
+    try {
+      await commitWrite(
+        updateDoc(doc(db, 'clients', input.clientId), {
+          ultimaSesion: sanitized.fecha,
+          updatedAt: serverTimestamp(),
+        }),
+        OperationType.UPDATE,
+        `clients/${input.clientId}`
+      );
+    } catch (error) {
+      console.warn('No se pudo actualizar la última sesión de la clienta.', error);
     }
-
-    return diagnosticId;
-  } catch (error) {
-    handleFirestoreError(error, OperationType.CREATE, path);
   }
+
+  return diagnosticId;
 }
 
 export async function updateDiagnostic(
@@ -308,35 +370,31 @@ export async function updateDiagnostic(
   const path = `diagnostics/${diagnosticId}`;
   const sanitized = sanitizeDiagnosticPayload(input);
 
-  try {
-    await updateDoc(doc(db, 'diagnostics', diagnosticId), {
+  await commitWrite(
+    updateDoc(doc(db, 'diagnostics', diagnosticId), {
       ...sanitized,
       updatedAt: serverTimestamp(),
-    });
-  } catch (error) {
-    handleFirestoreError(error, OperationType.UPDATE, path);
-  }
+    }),
+    OperationType.UPDATE,
+    path
+  );
 }
 
 export async function archiveDiagnostic(diagnosticId: string): Promise<void> {
   const path = `diagnostics/${diagnosticId}`;
-  try {
-    await updateDoc(doc(db, 'diagnostics', diagnosticId), {
+  await commitWrite(
+    updateDoc(doc(db, 'diagnostics', diagnosticId), {
       estado: 'archivada',
       updatedAt: serverTimestamp(),
-    });
-  } catch (error) {
-    handleFirestoreError(error, OperationType.UPDATE, path);
-  }
+    }),
+    OperationType.UPDATE,
+    path
+  );
 }
 
 export async function deleteDiagnostic(diagnosticId: string): Promise<void> {
   const path = `diagnostics/${diagnosticId}`;
-  try {
-    await deleteDoc(doc(db, 'diagnostics', diagnosticId));
-  } catch (error) {
-    handleFirestoreError(error, OperationType.DELETE, path);
-  }
+  await commitWrite(deleteDoc(doc(db, 'diagnostics', diagnosticId)), OperationType.DELETE, path);
 }
 
 export async function seedSampleClinicData(uid: string, professionalName: string): Promise<void> {
@@ -348,7 +406,7 @@ export async function seedSampleClinicData(uid: string, professionalName: string
   const client2Id = generateSafeId('cli_demo2');
   const client3Id = generateSafeId('cli_demo3');
 
-  try {
+  {
     const batch = writeBatch(db);
 
     batch.set(doc(db, 'clients', client1Id), {
@@ -384,7 +442,7 @@ export async function seedSampleClinicData(uid: string, professionalName: string
       updatedAt: serverTimestamp(),
     });
 
-    await batch.commit();
+    await commitWrite(batch.commit(), OperationType.WRITE, 'clients/seed');
 
     const diagBatch = writeBatch(db);
     const diag1Id = generateSafeId('diag_demo1');
@@ -514,8 +572,6 @@ export async function seedSampleClinicData(uid: string, professionalName: string
       updatedAt: serverTimestamp(),
     });
 
-    await diagBatch.commit();
-  } catch (error) {
-    handleFirestoreError(error, OperationType.WRITE, 'clients/seed');
+    await commitWrite(diagBatch.commit(), OperationType.WRITE, 'diagnostics/seed');
   }
 }

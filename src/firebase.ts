@@ -1,13 +1,40 @@
 import { initializeApp } from 'firebase/app';
 import { getAuth } from 'firebase/auth';
-import { doc, getDocFromServer, getFirestore } from 'firebase/firestore';
+import {
+  doc,
+  Firestore,
+  getDocFromServer,
+  getFirestore,
+  initializeFirestore,
+  persistentLocalCache,
+  persistentMultipleTabManager,
+} from 'firebase/firestore';
 import firebaseConfig from '../firebase-applet-config.json';
 
 const app = initializeApp(firebaseConfig);
-export const db =
+const databaseId =
   firebaseConfig.firestoreDatabaseId && firebaseConfig.firestoreDatabaseId !== '(default)'
-    ? getFirestore(app, firebaseConfig.firestoreDatabaseId)
-    : getFirestore(app);
+    ? firebaseConfig.firestoreDatabaseId
+    : undefined;
+
+// Caché persistente (IndexedDB): si se corta internet mientras se guarda una ficha,
+// el cambio queda en el dispositivo y se envía solo cuando vuelve la conexión,
+// en lugar de perderse al recargar la página.
+function createDb(): Firestore {
+  try {
+    const settings = {
+      localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }),
+    };
+    return databaseId
+      ? initializeFirestore(app, settings, databaseId)
+      : initializeFirestore(app, settings);
+  } catch (err) {
+    console.warn('No se pudo activar la caché persistente de Firestore; se usa la caché en memoria.', err);
+    return databaseId ? getFirestore(app, databaseId) : getFirestore(app);
+  }
+}
+
+export const db = createDb();
 export const auth = getAuth(app);
 
 export enum OperationType {
@@ -99,7 +126,7 @@ export function subscribeConnectionIssue(listener: ConnectionListener): () => vo
   };
 }
 
-function notifyConnectionIssue(issue: string | null) {
+export function notifyConnectionIssue(issue: string | null) {
   latestConnectionIssue = issue;
   connectionListeners.forEach((cb) => cb(issue));
 }
@@ -111,6 +138,12 @@ async function testConnection() {
   } catch (error) {
     const msg = error instanceof Error ? error.message : String(error);
     const lower = msg.toLowerCase();
+    // Las reglas no permiten leer /test/connection: un "permission-denied" significa
+    // que el servidor SÍ respondió, o sea que la conexión funciona.
+    if (lower.includes('missing or insufficient permissions') || lower.includes('permission-denied')) {
+      notifyConnectionIssue(null);
+      return;
+    }
     if (lower.includes('the client is offline')) {
       console.error('Error de conexión con Firebase Firestore. Verifica la configuración.');
       notifyConnectionIssue(
